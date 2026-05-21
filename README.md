@@ -33,6 +33,8 @@ Breach Finder (`breach-tracker`) helps developers, site owners, and security lea
 
 This project is intended for **demonstration and prototyping**. It is not a substitute for professional penetration testing, compliance audits, or production-grade DAST/SAST tooling.
 
+> **Legal disclaimer:** This project is provided for educational, defensive, and authorized security testing only. The author is **not responsible for unauthorized use**, misuse, service disruption, legal claims, damages, or consequences caused by using this software against systems you do not own or do not have explicit permission to test.
+
 ---
 
 ## Overview
@@ -275,6 +277,27 @@ Outputs are written to `docs/screenshots/` (`dashboard-light.png`, `dashboard-da
 - **Scores** — Security and performance scores are rule-assisted estimates, not certified metrics.
 - **Trend chart** — The 30-day trend is derived deterministically from the current scan score, not from stored historical telemetry.
 - **Production** — Not hardened for public deployment; rate limiting exists on the proxy route but the stack is designed for local demos.
+
+### Terms / Acceptable Use
+
+By using, running, modifying, or distributing this project, you agree to use it only for lawful and authorized purposes.
+
+You may use this project to:
+
+- Analyze websites, applications, or infrastructure that you own or administer.
+- Test systems where you have explicit written authorization from the owner.
+- Learn about web security, defensive testing, and remediation workflows in a controlled environment.
+- Demonstrate lightweight security posture analysis for educational or internal review purposes.
+
+You may **not** use this project to:
+
+- Scan, probe, enumerate, or test third-party systems without permission.
+- Bypass access controls, exploit vulnerabilities, steal data, or disrupt services.
+- Perform harassment, mass scanning, denial-of-service activity, credential attacks, or unauthorized reconnaissance.
+- Violate any applicable law, regulation, contract, acceptable-use policy, or terms of service.
+- Represent AI-generated findings as certified audit results without independent professional verification.
+
+The author and contributors provide this software **as is**, without warranty, and disclaim liability for misuse or unauthorized activity performed with this project. You are solely responsible for ensuring that your use is legal, authorized, and compliant with all applicable rules.
 
 ---
 
