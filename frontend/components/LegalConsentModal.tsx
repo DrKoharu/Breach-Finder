@@ -42,7 +42,7 @@ const LegalConsentModal: React.FC<LegalConsentModalProps> = ({
                 onChange={(event) => onConsentChange(event.target.checked)}
                 className="mt-1 h-4 w-4 accent-primary"
               />
-              <span>saya setuju bahwa saya memiliki izin tertulis untuk memindai url ini</span>
+              <span>I agree that I have written permission to scan this URL.</span>
             </label>
           </div>
 
@@ -51,7 +51,7 @@ const LegalConsentModal: React.FC<LegalConsentModalProps> = ({
             onClick={onOpenEula}
             className="text-sm font-medium text-primary hover:text-primary-active transition-colors"
           >
-            baca eula selengkapnya
+            Read the full EULA
           </button>
         </div>
 
