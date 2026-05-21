@@ -9,7 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![License](https://img.shields.io/badge/License-Demo%20%2F%20Unspecified-lightgrey?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
 [![Author](https://img.shields.io/badge/GitHub-@DrKoharu-181717?style=for-the-badge&logo=github)](https://github.com/DrKoharu)
 
@@ -190,6 +190,7 @@ During development, `frontend/vite.config.ts` proxies `/api-proxy` and `/ws-prox
 
 ```
 breach-tracker/
+├── LICENSE                   # MIT License
 ├── package.json              # Workspace root; npm run dev
 ├── docs/screenshots/         # README preview images
 ├── scripts/
@@ -285,4 +286,8 @@ Outputs are written to `docs/screenshots/` (`dashboard-light.png`, `dashboard-da
 
 ## License
 
-No root-level `LICENSE` file is provided in this repository. Portions of `backend/server.js` include Google LLC copyright headers under Apache-2.0 from the Vertex AI Studio template. For other files, refer to their respective headers or treat usage as demonstration-only until a project license is explicitly added.
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 [DrKoharu](https://github.com/DrKoharu).
+
+Portions of [`backend/server.js`](backend/server.js) derived from the Google Vertex AI Studio template retain the original Google LLC copyright and Apache-2.0 license notices in that file.
