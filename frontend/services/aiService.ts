@@ -56,7 +56,7 @@ function calculatePerformanceScore(url: string): number {
   return 60 + (Math.abs(hash) % 36);
 }
 
-export const analyzeWebsite = async (url: string): Promise<ScanReport> => {
+export const analyzeWebsite = async (url: string, authorizationConsent: boolean): Promise<ScanReport> => {
   const normalizedUrl = url.trim().toLowerCase();
   
   // Logic-locking: Return cached result if scanned before
@@ -153,8 +153,12 @@ Fokus utama pada: Authentication bypass, Data exposure, Injection attacks, Broke
       const scanRes = await fetch('http://localhost:5000/api/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: normalizedUrl })
+        body: JSON.stringify({ url: normalizedUrl, authorizationConsent })
       });
+      if (scanRes.status === 403) {
+        const json = await scanRes.json().catch(() => null);
+        throw new Error(json?.error || 'Authorization consent is required before scanning this target.');
+      }
       if (scanRes.ok) {
         const json = await scanRes.json();
         if (json.success) {
@@ -162,6 +166,9 @@ Fokus utama pada: Authentication bypass, Data exposure, Injection attacks, Broke
         }
       }
     } catch (e) {
+      if (e instanceof Error && e.message.includes('Authorization consent is required')) {
+        throw e;
+      }
       console.warn("Backend real scanner failed or offline. Proceeding with basic info.", e);
     }
 
@@ -201,6 +208,9 @@ Jadikan laporan ini setara dengan laporan security engineer profesional tingkat 
 
     report = await generateContent(prompt, systemInstruction);
   } catch (error: any) {
+    if (error?.message?.includes('Authorization consent is required')) {
+      throw error;
+    }
     console.error("AI generation failed:", error);
     report = {
       securityScore: 0,

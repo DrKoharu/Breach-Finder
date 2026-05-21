@@ -528,9 +528,15 @@ app.options('/api/scan', (req, res) => {
 app.post('/api/scan', async (req, res) => {
   res.header('Access-Control-Allow-Origin', '*');
 
-  const { url } = req.body;
+  const { url, authorizationConsent } = req.body;
   if (!url) {
     return res.status(400).json({ error: 'URL is required' });
+  }
+  if (authorizationConsent !== true) {
+    return res.status(403).json({
+      success: false,
+      error: 'Authorization consent is required before scanning this target.',
+    });
   }
 
   try {
@@ -877,5 +883,4 @@ server.on('upgrade', async (request, socket, head) => {
     socket.destroy();
   }
 });
-
 

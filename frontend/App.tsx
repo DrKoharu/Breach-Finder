@@ -6,6 +6,8 @@ import { initialMockReport } from './mockData';
 import { analyzeWebsite } from './services/aiService';
 import { TimelinePill } from './components/TimelinePill';
 import ModelSettings from './components/ModelSettings';
+import LegalConsentModal from './components/LegalConsentModal';
+import EulaModal from './components/EulaModal';
 import { VulnerabilityCard } from './components/VulnerabilityCard';
 import { exportScanReportToPdf } from './utils/exportReportPdf';
 
@@ -36,6 +38,9 @@ export default function App() {
   const [hasScanned, setHasScanned] = useState(false);
   const [scanStage, setScanStage] = useState<ScanStage>('idle');
   const [showSettings, setShowSettings] = useState(false);
+  const [showLegalModal, setShowLegalModal] = useState(true);
+  const [showEulaModal, setShowEulaModal] = useState(false);
+  const [hasAuthorizationConsent, setHasAuthorizationConsent] = useState(false);
   const [report, setReport] = useState<ScanReport | null>(null);
   
   // History state
@@ -94,7 +99,7 @@ export default function App() {
 
   const handleScan = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url) return;
+    if (!url || !hasAuthorizationConsent) return;
 
     setIsScanning(true);
     setScanStage('thinking');
@@ -115,7 +120,7 @@ export default function App() {
     }, 800);
 
     try {
-      const newReport = await analyzeWebsite(url);
+      const newReport = await analyzeWebsite(url, hasAuthorizationConsent);
       clearInterval(stageInterval);
       setScanStage('done');
       setReport(newReport);
@@ -136,7 +141,12 @@ export default function App() {
         setScanStage('idle');
       }, 1500);
     }
-  }, [url]);
+  }, [hasAuthorizationConsent, url]);
+
+  const handleUrlChange = (nextUrl: string) => {
+    setUrl(nextUrl);
+    setHasAuthorizationConsent(false);
+  };
 
   const handleClearHistory = () => {
     setScanHistory([]);
@@ -206,7 +216,7 @@ export default function App() {
                       <button 
                         key={idx}
                         onClick={() => { 
-                          setUrl(historyUrl); 
+                          handleUrlChange(historyUrl); 
                           setShowHistory(false); 
                         }}
                         className="w-full text-left px-4 py-2.5 text-sm text-ink hover:bg-canvas-soft transition-colors truncate border-l-2 border-transparent hover:border-primary"
@@ -243,20 +253,30 @@ export default function App() {
                 placeholder="https://example.com"
                 className="w-full bg-surface-card border border-hairline text-ink rounded-md pl-10 pr-4 py-2.5 h-11 focus:outline-none focus:border-hairline-strong focus:ring-1 focus:ring-hairline-strong transition-all"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => handleUrlChange(e.target.value)}
                 required
                 disabled={isScanning}
               />
             </div>
             <button
               type="submit"
-              disabled={isScanning || !url}
+              disabled={isScanning || !url || !hasAuthorizationConsent}
               className="bg-primary hover:bg-primary-active text-on-primary h-11 px-6 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isScanning ? 'Analyzing...' : 'Scan Now'}
               {!isScanning && <ArrowRight size={16} />}
             </button>
           </form>
+
+          {!hasAuthorizationConsent && (
+            <button
+              type="button"
+              onClick={() => setShowLegalModal(true)}
+              className="mt-3 text-sm font-medium text-primary hover:text-primary-active transition-colors"
+            >
+              Review legal consent
+            </button>
+          )}
 
           {/* AI Timeline Indicator */}
           {isScanning && (
@@ -480,6 +500,15 @@ export default function App() {
         </div>
       </footer>
     {showSettings && <ModelSettings onClose={() => setShowSettings(false)} />}
+    {showLegalModal && (
+      <LegalConsentModal
+        consent={hasAuthorizationConsent}
+        onConsentChange={setHasAuthorizationConsent}
+        onAccept={() => setShowLegalModal(false)}
+        onOpenEula={() => setShowEulaModal(true)}
+      />
+    )}
+    {showEulaModal && <EulaModal onClose={() => setShowEulaModal(false)} />}
       </div>
   );
 }
