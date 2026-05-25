@@ -13,6 +13,32 @@ import { WebSocketServer, WebSocket } from 'ws';
 import dns from 'dns/promises';
 import tls from 'tls';
 import net from 'net';
+import fs from 'fs';
+import path from 'path';
+
+// Initialize JSON Database
+const dbFile = path.resolve('./scans_history.json');
+if (!fs.existsSync(dbFile)) {
+  fs.writeFileSync(dbFile, JSON.stringify([]));
+}
+
+function getHistory() {
+  try {
+    const data = fs.readFileSync(dbFile, 'utf8');
+    return JSON.parse(data);
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveHistory(newScan) {
+  const history = getHistory();
+  history.push({
+    ...newScan,
+    timestamp: new Date().toISOString()
+  });
+  fs.writeFileSync(dbFile, JSON.stringify(history, null, 2));
+}
 
 const app = express();
 app.use(express.json({limit: process?.env?.API_PAYLOAD_MAX_SIZE || "7mb"}));
@@ -514,6 +540,65 @@ async function corsChecker(url) {
   };
 }
 
+// --- MODULE 8: WAF (Web Application Firewall) Detector ---
+async function wafDetector(url) {
+  try {
+    const wafTestUrl = `${url}?test=<script>alert(1)</script>`;
+    const response = await fetch(wafTestUrl, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+
+    const headers = {};
+    for (const [key, value] of response.headers.entries()) {
+      headers[key.toLowerCase()] = value.toLowerCase();
+    }
+
+    const htmlChunk = (await response.text()).substring(0, 5000).toLowerCase();
+    let wafName = null;
+    let detected = false;
+
+    // Check Headers for WAF signatures
+    if (headers['server']?.includes('cloudflare') || headers['cf-ray']) {
+      wafName = 'Cloudflare';
+      detected = true;
+    } else if (headers['x-sucuri-id'] || headers['x-sucuri-cache']) {
+      wafName = 'Sucuri';
+      detected = true;
+    } else if (headers['x-amz-cf-id'] || headers['server']?.includes('awselb')) {
+      wafName = 'AWS WAF';
+      detected = true;
+    } else if (headers['server']?.includes('imperva') || headers['incap_ses']) {
+      wafName = 'Imperva / Incapsula';
+      detected = true;
+    } else if (headers['server']?.includes('akamai')) {
+      wafName = 'Akamai';
+      detected = true;
+    } 
+    // Check Body for WAF signatures if it was blocked
+    else if (response.status === 403 || response.status === 406) {
+      if (htmlChunk.includes('cloudflare')) wafName = 'Cloudflare';
+      else if (htmlChunk.includes('sucuri')) wafName = 'Sucuri';
+      else if (htmlChunk.includes('imperva') || htmlChunk.includes('incapsula')) wafName = 'Imperva';
+      else wafName = 'Generic WAF / IPS';
+      detected = true;
+    }
+
+    return {
+      detected,
+      provider: wafName,
+      blockedPayload: response.status === 403 || response.status === 406,
+      statusCode: response.status
+    };
+  } catch (e) {
+    return { detected: false, provider: null, error: e.message };
+  }
+}
+
 // ============================================================================
 // SCAN ENDPOINT - Orchestrates all modules in parallel
 // ============================================================================
@@ -549,13 +634,14 @@ app.post('/api/scan', async (req, res) => {
     const scanStart = Date.now();
 
     // Run ALL modules in parallel for maximum speed
-    const [basic, ssl, dnsData, ports, paths, cors] = await Promise.allSettled([
+    const [basic, ssl, dnsData, ports, paths, cors, waf] = await Promise.allSettled([
       basicRecon(url),
       isHttps ? sslAnalyzer(hostname) : Promise.resolve({ error: 'Not HTTPS - SSL scan skipped' }),
       dnsRecon(hostname),
       portScanner(hostname),
       sensitivePathProbe(baseUrl),
       corsChecker(url),
+      wafDetector(baseUrl),
     ]);
 
     // Extract basic recon data (required)
@@ -596,6 +682,9 @@ app.post('/api/scan', async (req, res) => {
 
       // Module 7: CORS
       cors: cors.status === 'fulfilled' ? cors.value : { error: 'CORS check failed' },
+
+      // Module 8: WAF
+      waf: waf.status === 'fulfilled' ? waf.value : { error: 'WAF check failed' },
     };
 
     console.log(`[Recon Engine] Full scan complete for ${url} in ${totalScanTime}ms`);
@@ -605,7 +694,8 @@ app.post('/api/scan', async (req, res) => {
     console.log(`  ├─ Ports: ${scanData.ports.openPorts?.length || 0} open / ${scanData.ports.totalScanned || 0} scanned`);
     console.log(`  ├─ Paths: ${scanData.paths.exposedPaths?.length || 0} exposed (${scanData.paths.criticalExposedCount || 0} critical)`);
     console.log(`  ├─ Cookies: ${scanData.cookies.cookies?.length || 0} found, ${scanData.cookies.issues?.length || 0} issues`);
-    console.log(`  └─ CORS: ${scanData.cors.misconfigured ? 'MISCONFIGURED ⚠️' : 'OK ✅'}`);
+    console.log(`  ├─ CORS: ${scanData.cors.misconfigured ? 'MISCONFIGURED ⚠️' : 'OK ✅'}`);
+    console.log(`  └─ WAF: ${scanData.waf.detected ? scanData.waf.provider : 'Not Detected ❌'}`);
 
     return res.json({ success: true, data: scanData });
 
@@ -616,6 +706,105 @@ app.post('/api/scan', async (req, res) => {
       error: 'Failed to scan website. Target might be down or blocking bots.',
       details: error.message,
     });
+  }
+});
+
+// --- Subdomain Discovery Endpoint ---
+app.get('/api/subdomains', async (req, res) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  const domain = req.query.domain;
+  if (!domain) return res.status(400).json({ error: 'Domain parameter is required' });
+
+  try {
+    const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    const crtshUrl = `https://crt.sh/?q=%25.${cleanDomain}&output=json`;
+    
+    console.log(`[Recon Engine] Fetching subdomains for ${cleanDomain} from crt.sh...`);
+    const resp = await fetch(crtshUrl, { signal: AbortSignal.timeout(15000) });
+    
+    if (!resp.ok) throw new Error(`crt.sh returned ${resp.status}`);
+    
+    const data = await resp.json();
+    const subdomains = new Set();
+    
+    data.forEach(entry => {
+      if (entry.name_value) {
+        entry.name_value.split('\n').forEach(name => {
+          const cleanName = name.trim().toLowerCase();
+          if (!cleanName.startsWith('*.') && cleanName !== cleanDomain) {
+            subdomains.add(cleanName);
+          }
+        });
+      }
+    });
+
+    const results = Array.from(subdomains);
+    console.log(`[Recon Engine] Found ${results.length} subdomains for ${cleanDomain}`);
+    
+    return res.json({ success: true, subdomains: results });
+  } catch (error) {
+    console.error(`[Recon Engine] Subdomain error for ${domain}:`, error.message);
+    return res.status(500).json({ success: false, error: 'Failed to discover subdomains', details: error.message });
+  }
+});
+
+// --- Historical Tracking Endpoints ---
+
+// 1. Save Scan Result
+app.post('/api/save-scan', (req, res) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  const { url, securityScore, performanceScore, criticalIssuesCount } = req.body;
+  
+  if (!url || securityScore === undefined) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+
+  const cleanUrl = url.trim().toLowerCase();
+  
+  try {
+    saveHistory({
+      url: cleanUrl,
+      security_score: securityScore,
+      performance_score: performanceScore,
+      critical_issues: criticalIssuesCount
+    });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('[DB Error] Failed to save scan:', error);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// 2. Retrieve Scan History (Last 30 Days trend)
+app.get('/api/history', (req, res) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  const url = req.query.url;
+  
+  if (!url) return res.status(400).json({ error: 'URL parameter is required' });
+
+  const cleanUrl = url.trim().toLowerCase();
+  
+  try {
+    const allHistory = getHistory();
+    // Filter by URL, sort by timestamp ascending, and limit to last 30
+    const rows = allHistory
+      .filter(h => h.url === cleanUrl)
+      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+      .slice(-30);
+    
+    // Format into Recharts trend format
+    const trendData = rows.map(row => {
+      const date = new Date(row.timestamp);
+      return {
+        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        score: row.security_score
+      };
+    });
+
+    res.json({ success: true, history: trendData });
+  } catch (error) {
+    console.error('[DB Error] Failed to retrieve history:', error);
+    res.status(500).json({ error: 'Database error' });
   }
 });
 

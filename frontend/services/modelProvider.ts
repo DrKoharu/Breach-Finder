@@ -51,16 +51,28 @@ export function setModelConfig(config: ModelConfig): void {
 function parseRobustJson(text: string): any {
   let cleaned = text.trim();
   
-  // Try to find a JSON block enclosed in markdown
-  const jsonRegex = /```(?:json)?\s*([\s\S]*?)\s*```/i;
-  const match = cleaned.match(jsonRegex);
-  if (match && match[1]) {
-    cleaned = match[1].trim();
+  // If the response already starts with { or [, it is likely raw JSON.
+  // We shouldn't use the markdown regex because it might accidentally extract
+  // a code snippet (like ```nginx) from INSIDE the JSON string!
+  if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+    const firstBrace = cleaned.startsWith('{') ? cleaned.indexOf('{') : cleaned.indexOf('[');
+    const lastBrace = cleaned.startsWith('{') ? cleaned.lastIndexOf('}') : cleaned.lastIndexOf(']');
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) {
+      cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+    }
   } else {
-    // Fallback: try to extract substring from first { to last }
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    // Try to find a JSON block enclosed in markdown
+    const jsonRegex = /```(?:json)?\s*([\s\S]*?)\s*```/i;
+    const match = cleaned.match(jsonRegex);
+    if (match && match[1]) {
+      cleaned = match[1].trim();
+    } else {
+      // Fallback: try to extract substring from first { to last }
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+        cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+      }
     }
   }
 
@@ -80,7 +92,7 @@ function parseRobustJson(text: string): any {
       aggressiveClean = aggressiveClean.replace(/,\s*([\]}])/g, '$1');
       return JSON.parse(aggressiveClean);
     } catch (err2) {
-      throw new Error(`AI Model refused to output JSON. Raw output: ${cleaned.substring(0, 100)}...`);
+      throw new Error(`JSON Error: ${err.message} | Aggressive Error: ${err2.message}. Length: ${cleaned.length}. Tail: ...${cleaned.substring(cleaned.length - 100)}`);
     }
   }
 }
@@ -111,70 +123,8 @@ export async function generateContent(prompt: string, systemInstruction?: string
       contents: prompt,
       config: {
         systemInstruction,
-        temperature: 0,
+        temperature: 0.3, // Temp > 0 is REQUIRED to prevent token repetition loops in Gemini 2.0/2.5 Flash
         responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            securityScore: { type: Type.INTEGER },
-            performanceScore: { type: Type.INTEGER },
-            criticalIssuesCount: { type: Type.INTEGER },
-            techStack: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING },
-                  version: { type: Type.STRING }
-                }
-              }
-            },
-            cdnDetection: {
-              type: Type.OBJECT,
-              properties: {
-                detected: { type: Type.BOOLEAN },
-                provider: { type: Type.STRING },
-                recommendation: { type: Type.STRING }
-              }
-            },
-            trendData: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  date: { type: Type.STRING },
-                  score: { type: Type.INTEGER }
-                }
-              }
-            },
-            vulnerabilities: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  id: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  severity: { type: Type.STRING },
-                  description: { type: Type.STRING },
-                  impact: { type: Type.STRING },
-                  difficulty: { type: Type.STRING },
-                  endpoints: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING }
-                  },
-                  recommendations: {
-                    type: Type.OBJECT,
-                    properties: {
-                      executive: { type: Type.STRING },
-                      technical: { type: Type.STRING },
-                      code: { type: Type.STRING }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
       },
     });
 

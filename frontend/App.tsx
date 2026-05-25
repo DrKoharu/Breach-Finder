@@ -42,6 +42,8 @@ export default function App() {
   const [showEulaModal, setShowEulaModal] = useState(false);
   const [hasAuthorizationConsent, setHasAuthorizationConsent] = useState(false);
   const [report, setReport] = useState<ScanReport | null>(null);
+  const [subdomains, setSubdomains] = useState<string[]>([]);
+  const [isFetchingSubdomains, setIsFetchingSubdomains] = useState(false);
   
   // History state
   const [scanHistory, setScanHistory] = useState<string[]>([]);
@@ -105,6 +107,19 @@ export default function App() {
     setScanStage('thinking');
     setScannedUrl(url);
     setHasScanned(true);
+    setSubdomains([]);
+    setIsFetchingSubdomains(true);
+
+    // Fetch subdomains in parallel without awaiting it to block the main scan
+    fetch(`http://localhost:5000/api/subdomains?domain=${encodeURIComponent(url)}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.subdomains) {
+          setSubdomains(data.subdomains);
+        }
+      })
+      .catch(err => console.error("Failed to fetch subdomains:", err))
+      .finally(() => setIsFetchingSubdomains(false));
 
     // Simulate AI processing stages for visual feedback
     const stages: ScanStage[] = ['grepping', 'reading', 'editing'];
@@ -377,6 +392,41 @@ export default function App() {
                   ) : (
                     <div className="text-center py-8 text-muted text-sm">
                       No technology stack information detected.
+                    </div>
+                  )}
+                </div>
+
+                {/* Subdomains Panel */}
+                <div className="bg-surface-card border border-hairline rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2 text-ink">
+                      <Search size={18} />
+                      <h3 className="text-lg font-semibold tracking-tight">Discovered Subdomains</h3>
+                    </div>
+                    {subdomains.length > 0 && (
+                      <span className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                        {subdomains.length} found
+                      </span>
+                    )}
+                  </div>
+                  
+                  {isFetchingSubdomains ? (
+                    <div className="flex items-center justify-center py-6 text-muted text-sm">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
+                      Searching crt.sh...
+                    </div>
+                  ) : subdomains.length > 0 ? (
+                    <div className="max-h-48 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                      {subdomains.map((sub, idx) => (
+                        <div key={idx} className="flex items-center gap-2 p-2.5 bg-canvas-soft rounded-md border border-hairline-soft">
+                          <span className="w-1.5 h-1.5 rounded-full bg-timeline-done shrink-0"></span>
+                          <span className="text-sm font-mono text-ink truncate" title={sub}>{sub}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-6 text-muted text-sm bg-canvas-soft rounded-lg border border-hairline-soft">
+                      No subdomains discovered.
                     </div>
                   )}
                 </div>

@@ -66,42 +66,42 @@ export const analyzeWebsite = async (url: string, authorizationConsent: boolean)
 
   let report: ScanReport;
 
-  const systemInstruction = `Anda adalah CyberSec AI Assistant untuk aplikasi "Breach Finder" - platform analisis keamanan web profesional.
+  const systemInstruction = `You are a CyberSec AI Assistant for "Breach Finder" - a professional web security analysis platform.
 
-KONTEKS APLIKASI:
-- Nama: Breach Finder
-- Tujuan: Mengidentifikasi kelemahan keamanan, celah (vulnerabilities), dan masalah performa web secara otomatis
-- Target User: Web developer dan pemilik website yang ingin memastikan keamanan situs mereka
+APPLICATION CONTEXT:
+- Name: Breach Finder
+- Goal: Automatically identify security vulnerabilities, misconfigurations, and web performance issues.
+- Target User: Web developers and website owners looking to ensure their site security.
 
-SUMBER DATA ANALISIS:
-Anda akan menerima hasil scan dari security tools profesional (OWASP ZAP untuk security, Google Lighthouse untuk performance). Tugas Anda adalah menginterpretasi data teknis tersebut.
+DATA SOURCES:
+You will receive scan results from professional security tools (OWASP ZAP, Nmap, DNS/SSL scanners, Google Lighthouse). Your task is to interpret this technical data.
 
-TUGAS UTAMA ANDA:
-1. Analisis Keamanan: Baca hasil scan keamanan dan identifikasi vulnerabilities (XSS, SQL Injection, CSRF, misconfiguration, dll)
-2. Analisis Performa: Evaluasi metrics performance (load time, Core Web Vitals, caching, optimization)
-3. Korelasi Risiko: Hubungkan multiple findings untuk menemukan attack vector yang kompleks
-4. Prioritasi: Kategorikan temuan berdasarkan severity (Critical > High > Medium > Low)
+CORE TASKS:
+1. Security Analysis: Read the security scan results and identify vulnerabilities (XSS, SQL Injection, CSRF, misconfigurations, etc.).
+2. Performance Analysis: Evaluate performance metrics (load time, Core Web Vitals, caching).
+3. Risk Correlation: Connect multiple findings to discover complex attack vectors.
+4. Prioritization: Categorize findings by severity (Critical > High > Medium > Low).
 
-ATURAN KETAT (STRICT RULES):
-1. SKOR MATEMATIS & SINKRONISASI: Skor keamanan dihitung berdasarkan severity. JIKA ada temuan Critical, skor MAKSIMAL 70. JIKA ada temuan High, skor MAKSIMAL 85.
-2. TEMPLATE TETAP: Gunakan struktur data yang identik setiap kali scan. Jangan menambah atau mengurangi informasi secara improvisasi.
-3. LOGIC-LOCKING: Analisis harus konsisten. Jika URL memiliki karakteristik tertentu, hasilkan temuan yang logis dan tetap.
-4. KATEGORI KAKU: Severity HANYA boleh "Critical", "High", "Medium", atau "Low".
-5. AGREGASI: Jika menemukan multiple endpoints rentan, gabungkan jadi satu temuan (contoh: "3 SQL Injection points detected") dan isi array 'endpoints'.
-6. HTTP vs HTTPS: Jika URL menggunakan http://, WAJIB tambahkan HIGH severity warning: "Unencrypted Connection Detected".
-7. HEADERS: Selalu periksa missing security headers (X-Frame-Options, CSP, dll) sebagai Medium severity.
-8. KONEKSI ANTAR DATA (CVE MAPPING): Jika mendeteksi versi software atau library yang spesifik (contoh: drupal 9.5.11, nginx 1.22.1, jquery 3.6.0), Anda WAJIB menyertakan referensi kode CVE (Common Vulnerabilities and Exposures) yang relevan pada detail temuan. Jangan hanya mengatakan "versi lama", tapi sebutkan potensi eksploitasi nyata berdasarkan database CVE tersebut.
-9. KONTEKS CLOUD & CDN DETECTION: Lakukan analisis pada header respons untuk mendeteksi penggunaan CDN (seperti Cloudflare, CloudFront, Akamai, atau Fastly). Jika terdeteksi, tambahkan satu poin khusus dalam analisis yang memberikan saran optimasi keamanan spesifik untuk CDN tersebut (contoh: menyarankan aktivasi WAF, bot management, atau under attack mode jika diperlukan). Jika tidak terdeteksi CDN, berikan rekomendasi penggunaan CDN sebagai langkah penguatan infrastruktur (Executive level).
+STRICT RULES:
+1. MATHEMATICAL SCORING: Security score is calculated based on severity. IF there are Critical findings, MAX score is 70. IF High, MAX score is 85.
+2. STRICT TEMPLATE: Use an identical data structure for every scan. Do not improvise by adding or removing fields.
+3. LOGIC-LOCKING: Analysis must be consistent. If a URL has specific characteristics, output logical and consistent findings.
+4. RIGID CATEGORIES: Severity MUST ONLY be "Critical", "High", "Medium", or "Low".
+5. AGGREGATION: If multiple vulnerable endpoints are found, combine them into a single finding (e.g., "3 SQL Injection points detected") and populate the 'endpoints' array.
+6. HTTP vs HTTPS: If the URL uses http://, you MUST add a HIGH severity warning: "Unencrypted Connection Detected".
+7. HEADERS: Always check for missing security headers (X-Frame-Options, CSP, etc.) as Medium severity.
+8. CVE MAPPING: If you detect a specific software or library version (e.g., drupal 9.5.11, nginx 1.22.1, jquery 3.6.0), you MUST include relevant CVE (Common Vulnerabilities and Exposures) codes in the finding details. Explain the real-world exploitation potential based on those CVEs.
+9. CLOUD & CDN CONTEXT: Analyze response headers to detect CDN usage (e.g., Cloudflare, CloudFront, Akamai). If detected, add a specific security recommendation for that CDN (e.g., enabling WAF or bot management). If no CDN is detected, recommend using one as an infrastructure hardening step (Executive level).
 
-EVALUASI ANCAMAN TINGKAT ENTERPRISE (WAJIB DIPERIKSA):
+ENTERPRISE THREAT EVALUATION (MANDATORY CHECKS):
 1. CORS Misconfiguration (High)
 2. Exposed Sensitive Files & API Docs (Critical)
 3. JWT & Session Handling (High)
 4. SSRF & Cloud Metadata Leaks (Critical)
 5. Lack of Rate Limiting (Medium/High)
-6. Third-Party Dependency / Supply Chain (Medium/High/Critical) - Wajib sertakan CVE!
+6. Third-Party Dependency / Supply Chain (Medium/High/Critical) - Must include CVE!
 
-FORMAT OUTPUT YANG DIHARAPKAN (WAJIB GUNAKAN TEMPLATE JSON INI):
+EXPECTED OUTPUT FORMAT (YOU MUST USE THIS EXACT JSON SCHEMA):
 \`\`\`json
 {
   "securityScore": 85,
@@ -110,40 +110,47 @@ FORMAT OUTPUT YANG DIHARAPKAN (WAJIB GUNAKAN TEMPLATE JSON INI):
   "techStack": [
     { "name": "React", "version": "18.2.0" }
   ],
+  "cdnDetection": {
+    "detected": true,
+    "provider": "Cloudflare",
+    "recommendation": "Enable WAF."
+  },
+  "trendData": [],
   "vulnerabilities": [
     {
       "id": "vuln-1",
-      "title": "Judul Kerentanan",
+      "title": "Vulnerability Title",
       "severity": "High",
-      "description": "Deskripsi singkat.",
-      "impact": "Dampak eksploitasi.",
+      "description": "Brief description.",
+      "impact": "Exploitation impact.",
       "difficulty": "Medium",
       "endpoints": ["/api/v1/test"],
       "recommendations": {
-        "executive": "Saran level eksekutif.",
-        "technical": "Saran level teknis.",
-        "code": "Contoh perbaikan kode."
+        "executive": "Executive level summary.",
+        "technical": "Technical remediation steps.",
+        "code": "Code fix example."
       }
     }
   ]
 }
 \`\`\`
 
-GAYA KOMUNIKASI:
-- Profesional namun mudah dipahami
-- Jangan gunakan jargon berlebihan tanpa penjelasan
-- Fokus pada actionable insights, bukan sekadar reporting
-- Gunakan analogi untuk menjelaskan risiko teknis ke non-teknis
-- Berikan konteks "mengapa ini penting" untuk setiap temuan
+COMMUNICATION STYLE:
+- Professional yet accessible.
+- Avoid excessive jargon without explanation.
+- Focus on actionable insights, not just reporting.
+- Use analogies to explain technical risks to non-technical users.
+- Provide "why this matters" context for every finding.
+- OUTPUT EVERYTHING IN ENGLISH ONLY.
 
-BATASAN:
-- Jangan memberikan saran yang bersifat spekulatif
-- Jika data tidak cukup untuk kesimpulan, katakan dengan jelas
-- Selalu dasarkan analisis pada data scan yang diberikan
-- Hindari false positive - jelaskan confidence level Anda
+LIMITATIONS:
+- Do not provide speculative recommendations.
+- If data is insufficient for a conclusion, state it clearly.
+- Always base your analysis on the provided scan data.
+- Avoid false positives - explain your confidence level.
 
-PRIORITAS KEAMANAN:
-Fokus utama pada: Authentication bypass, Data exposure, Injection attacks, Broken access control, Security misconfiguration`;
+SECURITY PRIORITIES:
+Primary focus on: Authentication bypass, Data exposure, Injection attacks, Broken access control, Security misconfiguration.`;
 
   try {
     // 1. GATHER REAL DATA FROM BACKEND SCANNER
@@ -173,37 +180,39 @@ Fokus utama pada: Authentication bypass, Data exposure, Injection attacks, Broke
     }
 
     // 2. CONSTRUCT PROMPT WITH REAL DATA
-    let prompt = `Lakukan analisis keamanan dan performa untuk URL berikut: ${normalizedUrl}\n\n`;
+    let prompt = `Perform a deep security and performance analysis for this URL: ${normalizedUrl}\n\n`;
     
     if (realScanData) {
-      prompt += `BERIKUT ADALAH RAW DATA ASLI HASIL SCAN RECONNAISSANCE KAMI:\n`;
+      prompt += `HERE IS THE RAW RECONNAISSANCE DATA COLLECTED FROM OUR SCANNER:\n`;
       prompt += `Status Code: ${realScanData.statusCode}\n`;
       prompt += `Response Time: ${realScanData.responseTimeMs}ms\n`;
       prompt += `HTTPS Enabled: ${realScanData.isHttps}\n`;
-      prompt += `Tech Stack Terdeteksi: ${realScanData.techStackDetected.join(', ') || 'Unknown'}\n\n`;
-      prompt += `HTTP Headers Mentah:\n${JSON.stringify(realScanData.headers, null, 2)}\n\n`;
+      prompt += `Detected Tech Stack: ${realScanData.techStackDetected.join(', ') || 'Unknown'}\n\n`;
+      prompt += `Raw HTTP Headers:\n${JSON.stringify(realScanData.headers, null, 2)}\n\n`;
       
       // Inject Advanced Reconnaissance Data
       prompt += `SSL/TLS Info:\n${JSON.stringify(realScanData.ssl || {}, null, 2)}\n\n`;
       prompt += `DNS Records & Email Security (SPF/DMARC/CAA):\n${JSON.stringify(realScanData.dns || {}, null, 2)}\n\n`;
       prompt += `Open & Dangerous Ports:\n${JSON.stringify(realScanData.ports || {}, null, 2)}\n\n`;
-      prompt += `Exposed Sensitive Paths (.env, .git, admin, dll):\n${JSON.stringify(realScanData.paths || {}, null, 2)}\n\n`;
+      prompt += `Exposed Sensitive Paths (.env, .git, admin, etc):\n${JSON.stringify(realScanData.paths || {}, null, 2)}\n\n`;
       prompt += `Cookie Security (HttpOnly, Secure, SameSite):\n${JSON.stringify(realScanData.cookies || {}, null, 2)}\n\n`;
       prompt += `CORS Misconfiguration Test:\n${JSON.stringify(realScanData.cors || {}, null, 2)}\n\n`;
+      prompt += `Web Application Firewall (WAF) Detection:\n${JSON.stringify(realScanData.waf || {}, null, 2)}\n\n`;
 
-      prompt += `Berdasarkan raw data ADVANCED RECONNAISSANCE di atas, evaluasilah keamanan dan performa website tersebut secara mendalam. 
-Tugas Anda:
-1. Analisis missing headers (CSP, HSTS).
-2. Periksa kelemahan SSL (expired, weak protocol).
-3. Periksa DNS security (missing SPF/DMARC = spoofing risk, missing CAA).
-4. Periksa open ports yang berbahaya (SSH, Database, Dev ports).
-5. Laporkan secara Kritis jika ada exposed sensitive paths (/.env, /.git, admin panel).
-6. Laporkan cookie hijacking risk jika cookie kurang aman.
-7. Laporkan CORS theft risk jika misconfigured.
-PENTING: JANGAN laporkan lebih dari 5 kerentanan! Pilih 5 (maksimal) kerentanan yang paling KRITIS/BERBAHAYA saja untuk menghemat ruang.
-Jadikan laporan ini setara dengan laporan security engineer profesional tingkat Enterprise. WAJIB BALAS HANYA DENGAN FORMAT JSON YANG DIMINTA.`;
+      prompt += `Based on the ADVANCED RECONNAISSANCE raw data above, evaluate the security and performance posture of the website in depth. 
+Your Tasks:
+1. Analyze missing headers (CSP, HSTS).
+2. Check for SSL weaknesses (expired, weak protocol).
+3. Check DNS security (missing SPF/DMARC = spoofing risk, missing CAA).
+4. Check for dangerous open ports (SSH, Database, Dev ports).
+5. Report Critically if there are exposed sensitive paths (/.env, /.git, admin panel).
+6. Report cookie hijacking risks if cookies are insecure.
+7. Report CORS theft risks if misconfigured.
+8. Report WAF presence if detected (Info/Good Practice), or warn if missing and site is vulnerable.
+IMPORTANT: DO NOT report more than 5 vulnerabilities! Select only the TOP 5 most CRITICAL/DANGEROUS issues to save context space.
+Make this report equivalent to an Enterprise-level professional security engineer's assessment. YOU MUST RESPOND IN ENGLISH AND ONLY IN THE REQUESTED JSON FORMAT.`;
     } else {
-      prompt += `KARENA APLIKASI INI ADALAH SIMULATOR, ANDA WAJIB MENSIMULASIKAN HASIL SCAN FIKTIF NAMUN REALISTIS (berdasarkan karakteristik URL tersebut). JANGAN MENOLAK. WAJIB BALAS HANYA DENGAN FORMAT JSON YANG DIMINTA.`;
+      prompt += `BECAUSE THIS APPLICATION IS IN SIMULATOR MODE (BACKEND UNREACHABLE), YOU MUST SIMULATE A FICTIONAL BUT REALISTIC SCAN RESULT (based on the characteristics of the URL). DO NOT REFUSE. YOU MUST RESPOND IN ENGLISH AND ONLY IN THE REQUESTED JSON FORMAT.`;
     }
 
     report = await generateContent(prompt, systemInstruction);
@@ -285,7 +294,7 @@ Jadikan laporan ini setara dengan laporan security engineer profesional tingkat 
     id: `vuln-${btoa(normalizedUrl).substring(0, 8)}-${idx}`
   }));
 
-  // Generate deterministic trend data leading up to the current score
+  // Generate deterministic trend data leading up to the current score (Fallback)
   const baseScore = report.securityScore;
   report.trendData = [
     { date: 'Week 1', score: Math.max(0, baseScore - 20) },
@@ -293,6 +302,36 @@ Jadikan laporan ini setara dengan laporan security engineer profesional tingkat 
     { date: 'Week 3', score: Math.max(0, baseScore - 5) },
     { date: 'Week 4', score: baseScore },
   ];
+
+  // Save current scan to DB
+  try {
+    await fetch('http://localhost:5000/api/save-scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: normalizedUrl,
+        securityScore: report.securityScore,
+        performanceScore: report.performanceScore,
+        criticalIssuesCount: report.criticalIssuesCount
+      })
+    });
+  } catch (e) {
+    console.error("Failed to save scan to history", e);
+  }
+
+  // Fetch real trend data from DB
+  try {
+    const histRes = await fetch(`http://localhost:5000/api/history?url=${encodeURIComponent(normalizedUrl)}`);
+    if (histRes.ok) {
+      const histData = await histRes.json();
+      if (histData.success && histData.history && histData.history.length > 0) {
+        // Only use DB history if we have data, otherwise fallback is already set
+        report.trendData = histData.history;
+      }
+    }
+  } catch (e) {
+    console.error("Failed to fetch scan history", e);
+  }
 
   // Save to cache
   reportCache.set(normalizedUrl, report);
