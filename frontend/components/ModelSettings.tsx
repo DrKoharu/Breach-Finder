@@ -55,6 +55,13 @@ const ModelSettings: React.FC<ModelSettingsProps> = ({ onClose }) => {
     onClose();
   };
 
+  const handleReset = () => {
+    if (window.confirm("Are you sure you want to delete all saved API keys and configurations?")) {
+      localStorage.removeItem('modelConfig');
+      onClose();
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-opacity animate-fade-in">
       <div className="bg-surface-card border border-hairline rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300 animate-slide-up">
@@ -180,21 +187,31 @@ const ModelSettings: React.FC<ModelSettingsProps> = ({ onClose }) => {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 bg-canvas-soft border-t border-hairline flex items-center justify-end gap-3">
+        <div className="px-6 py-4 bg-canvas-soft border-t border-hairline flex items-center justify-between">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium hover:bg-canvas-soft border border-transparent rounded-lg text-body transition-colors"
+            onClick={handleReset}
+            className="px-4 py-2 text-sm font-medium text-semantic-error hover:bg-semantic-error/10 border border-transparent hover:border-semantic-error/30 rounded-lg transition-colors"
           >
-            Cancel
+            Reset Total
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="px-5 py-2 text-sm font-medium bg-primary hover:bg-primary-active text-on-primary rounded-lg transition-colors shadow-sm"
-          >
-            Save Configuration
-          </button>
+          
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium hover:bg-canvas-soft border border-transparent rounded-lg text-body transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-5 py-2 text-sm font-medium bg-primary hover:bg-primary-active text-on-primary rounded-lg transition-colors shadow-sm"
+            >
+              Save Configuration
+            </button>
+          </div>
         </div>
       </div>
     </div>
